@@ -5,7 +5,7 @@ import {
     DeleteObject,
     RenameObject,
     PutObjects,
-} from "../../wailsjs/go/main/App";
+} from "../../bindings/AndroidTransfer/mtpservice";
 import { Device } from "../types/device";
 import { Storage } from "../types/storage";
 import { Object } from "../types/object";
@@ -24,9 +24,7 @@ export const handleGetDeviceList = async (): Promise<Device[]> => {
         if (e instanceof Error) {
             throw new Error("Failed to get device list: " + e.message);
         } else {
-            throw new Error("An unexpected error occured: ", {
-                cause: e,
-            });
+            throw new Error("An unexpected error occured: " + e);
         }
     }
 };
@@ -49,9 +47,7 @@ export const handleGetStorageList = async (
         if (e instanceof Error) {
             throw new Error("Failed to get storage list: " + e.message);
         } else {
-            throw new Error("An unexpected error occured: ", {
-                cause: e,
-            });
+            throw new Error("An unexpected error occured: " + e);
         }
     }
 };
@@ -78,9 +74,7 @@ export const handleGetObjectList = async (
         if (e instanceof Error) {
             throw new Error("Failed to get object list: " + e.message);
         } else {
-            throw new Error("An unexpected error occured: ", {
-                cause: e,
-            });
+            throw new Error("An unexpected error occured: " + e);
         }
     }
 };
@@ -96,9 +90,7 @@ export const handleRenameObject = async (
         if (e instanceof Error) {
             throw new Error("Failed to rename object: " + e.message);
         } else {
-            throw new Error("An unexpected error occured: ", {
-                cause: e,
-            });
+            throw new Error("An unexpected error occured: " + e);
         }
     }
 };
@@ -113,9 +105,7 @@ export const handleDeleteObject = async (
         if (e instanceof Error) {
             throw new Error("Failed to delete object: " + e.message);
         } else {
-            throw new Error("An unexpected error occured: ", {
-                cause: e,
-            });
+            throw new Error("An unexpected error occured: " + e);
         }
     }
 };
@@ -132,9 +122,7 @@ export const handlePutObjects = async (
         if (e instanceof Error) {
             throw new Error("Failed to put objects: " + e.message);
         } else {
-            throw new Error("An unexpected error occured: ", {
-                cause: e,
-            });
+            throw new Error("An unexpected error occured: " + e);
         }
     }
 };

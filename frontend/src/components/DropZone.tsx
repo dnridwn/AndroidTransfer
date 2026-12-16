@@ -1,5 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
-import { OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime";
+// Temporary disabled until new api of drag and drop is ready.
+// import { OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime";
 import { Download } from "lucide-react";
 
 interface DropZoneComponentProps {
@@ -17,24 +18,23 @@ export const DropZoneComponent = ({
     const dragZoneRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        const handleFileDrop = (x: number, y: number, paths: string[]) => {
-            const rect = dragZoneRef.current?.getBoundingClientRect();
-            if (
-                rect &&
-                x >= rect.left &&
-                x <= rect.right &&
-                y >= rect.top &&
-                y <= rect.bottom
-            ) {
-                onDrop(paths);
-            }
-        };
-
-        OnFileDrop(handleFileDrop, false);
-
-        return () => {
-            OnFileDropOff();
-        };
+        // Temporary disabled until new api of drag and drop is ready.
+        // const handleFileDrop = (x: number, y: number, paths: string[]) => {
+        //     const rect = dragZoneRef.current?.getBoundingClientRect();
+        //     if (
+        //         rect &&
+        //         x >= rect.left &&
+        //         x <= rect.right &&
+        //         y >= rect.top &&
+        //         y <= rect.bottom
+        //     ) {
+        //         onDrop(paths);
+        //     }
+        // };
+        // OnFileDrop(handleFileDrop, false);
+        // return () => {
+        //     OnFileDropOff();
+        // };
     }, [dragZoneRef.current]);
 
     return (
