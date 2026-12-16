@@ -1,4 +1,11 @@
-import { HardDrive, Info, Laptop } from "lucide-react";
+import {
+    CircleQuestionMark,
+    FileX,
+    HardDrive,
+    Info,
+    Laptop,
+    SquarePen,
+} from "lucide-react";
 import { DeviceListProvider, useDeviceList } from "./hooks/useDeviceList";
 import { ObjectExplorerProvider, useObjectExplorer } from "./hooks/useObjectExplorer";
 import { useState } from "react";
@@ -7,6 +14,9 @@ import { LoadingComponent } from "./components/Loading";
 import { ObjectComponent } from "./components/Object";
 import { ModalComponent } from "./components/Modal";
 import { formatByteHumanReadable } from "./utils/format";
+import { Object } from "./types/object";
+import { EmptyComponent } from "./components/Empty";
+import { DropZoneComponent } from "./components/DropZone";
 
 function App() {
     return (
@@ -62,12 +72,18 @@ const MainView = () => {
         pathStack,
         openPath,
         objects,
-        loadingObjects,
-        focusedObject,
-        focusObject,
+        loading,
+        renameObject,
+        deleteObject,
+        putObjects,
     } = useObjectExplorer();
-
-    const [modalObjectInfoVisible, setModalObjectInfoVisible] = useState(false);
+    const [focusObject, setFocusObject] = useState<Object | null>(null);
+    const [modalObjectInfoVisible, setModalObjectInfoVisible] = useState<boolean>(false);
+    const [modalDeleteObjectVisible, setModalDeleteObjectVisible] =
+        useState<boolean>(false);
+    const [modalRenameObjectVisible, setModalRenameObjectVisible] =
+        useState<boolean>(false);
+    const [newObjectName, setNewObjectName] = useState<string>("");
 
     return (
         <div className="w-[calc(100%-300px)] h-full overflow-y-scroll bg-white">
@@ -88,41 +104,64 @@ const MainView = () => {
                         />
                     </div>
 
-                    {loadingObjects && <LoadingComponent />}
+                    <DropZoneComponent
+                        className="h-[calc(100%-44px)]"
+                        onDrop={putObjects}
+                    >
+                        {loading && <LoadingComponent />}
 
-                    {!loadingObjects && (
-                        <div className="grid grid-cols-5 gap-2 p-3">
-                            {objects.map((object) => (
-                                <ObjectComponent
-                                    key={object.id}
-                                    object={object}
-                                    onDoubleClick={(object) => {
-                                        if (object.format !== "Folder") return;
-                                        openPath({
-                                            key: object.id,
-                                            name: object.name,
-                                        });
-                                    }}
-                                    onActionClick={(action, object) => {
-                                        if (action === "INFO") {
-                                            focusObject(object);
-                                            setModalObjectInfoVisible(true);
-                                        }
-                                    }}
+                        {!loading && !objects.length && (
+                            <div className="h-full">
+                                <EmptyComponent
+                                    icon={<FileX size={64} />}
+                                    title="Folder empty"
                                 />
-                            ))}
-                        </div>
-                    )}
+                            </div>
+                        )}
+
+                        {!loading && !!objects.length && (
+                            <div className="grid grid-cols-5 gap-2 p-3">
+                                {objects.map((object) => (
+                                    <ObjectComponent
+                                        key={object.id}
+                                        object={object}
+                                        onDoubleClick={(object) => {
+                                            if (object.format !== "Folder") return;
+                                            openPath({
+                                                key: object.id,
+                                                name: object.name,
+                                            });
+                                        }}
+                                        onActionClick={(action, object) => {
+                                            setFocusObject(object);
+                                            if (action === "INFO") {
+                                                setModalObjectInfoVisible(true);
+                                            }
+
+                                            if (action === "RENAME") {
+                                                setNewObjectName(object.name);
+                                                setModalRenameObjectVisible(true);
+                                            }
+
+                                            if (action === "DELETE") {
+                                                setModalDeleteObjectVisible(true);
+                                            }
+                                        }}
+                                    />
+                                ))}
+                            </div>
+                        )}
+                    </DropZoneComponent>
 
                     <ModalComponent
                         visible={modalObjectInfoVisible}
                         title={
-                            <div className="flex justify-center items-center gap-2">
+                            <div className="flex justify-center items-center gap-2 text-sm">
                                 <Info size={18} /> Info
                             </div>
                         }
                         onClose={() => {
-                            focusObject(null);
+                            setFocusObject(null);
                             setModalObjectInfoVisible(false);
                         }}
                     >
@@ -131,20 +170,18 @@ const MainView = () => {
                                 <tr>
                                     <td className="p-1">Name</td>
                                     <td className="p-1">:</td>
-                                    <td className="p-1">{focusedObject?.name}</td>
+                                    <td className="p-1">{focusObject?.name}</td>
                                 </tr>
                                 <tr>
                                     <td className="p-1">Type</td>
                                     <td className="p-1">:</td>
-                                    <td className="p-1">{focusedObject?.format}</td>
+                                    <td className="p-1">{focusObject?.format}</td>
                                 </tr>
                                 <tr>
                                     <td className="p-1">Size</td>
                                     <td className="p-1">:</td>
                                     <td className="p-1">
-                                        {formatByteHumanReadable(
-                                            focusedObject?.size || 0
-                                        )}
+                                        {formatByteHumanReadable(focusObject?.size || 0)}
                                     </td>
                                 </tr>
                                 <tr>
@@ -152,12 +189,97 @@ const MainView = () => {
                                     <td className="p-1">:</td>
                                     <td className="p-1">
                                         {new Date(
-                                            focusedObject?.modification_date || ""
+                                            focusObject?.modification_date || ""
                                         ).toLocaleString()}
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
+                    </ModalComponent>
+
+                    <ModalComponent
+                        visible={modalDeleteObjectVisible}
+                        title={
+                            <div className="flex justify-center items-center gap-2 text-sm">
+                                <CircleQuestionMark size={18} /> Delete Confirmation
+                            </div>
+                        }
+                        onClose={() => {
+                            setFocusObject(null);
+                            setModalDeleteObjectVisible(false);
+                        }}
+                    >
+                        <div className="mb-5">
+                            <p className="text-sm">
+                                Are you sure want to delete{" "}
+                                <span className="font-bold">{focusObject?.name}</span>?
+                            </p>
+                        </div>
+                        <div className="flex justify-end items-center gap-2">
+                            <button
+                                className="text-sm py-1 px-2 rounded-md cursor-pointer bg-gray-200 hover:bg-gray-300"
+                                onClick={() => {
+                                    setFocusObject(null);
+                                    setModalDeleteObjectVisible(false);
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className="text-sm py-1 px-2 rounded-md cursor-pointer bg-red-600 text-white hover:bg-red-700"
+                                onClick={() => {
+                                    focusObject && deleteObject(focusObject.id);
+                                    setModalDeleteObjectVisible(false);
+                                }}
+                            >
+                                Delete
+                            </button>
+                        </div>
+                    </ModalComponent>
+
+                    <ModalComponent
+                        visible={modalRenameObjectVisible}
+                        title={
+                            <div className="flex justify-center items-center gap-2 text-sm">
+                                <SquarePen size={18} /> Rename
+                            </div>
+                        }
+                        onClose={() => {
+                            setFocusObject(null);
+                            setModalRenameObjectVisible(false);
+                        }}
+                    >
+                        <div className="mb-5">
+                            <input
+                                type="text"
+                                className="w-full border border-2 border-gray-300 rounded-lg py-1 px-2 text-gray-700 outline-none text-sm focus:border-gray-400"
+                                value={newObjectName}
+                                onChange={(e) => setNewObjectName(e.target.value)}
+                            />
+                        </div>
+                        <div className="flex justify-end items-center gap-2">
+                            <button
+                                className="text-sm py-1 px-2 rounded-md cursor-pointer bg-gray-200 hover:bg-gray-300"
+                                onClick={() => {
+                                    setFocusObject(null);
+                                    setModalRenameObjectVisible(false);
+                                }}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                className="text-sm py-1 px-2 rounded-md cursor-pointer bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                                disabled={!newObjectName}
+                                onClick={() => {
+                                    focusObject &&
+                                        newObjectName &&
+                                        renameObject(focusObject.id, newObjectName);
+                                    setModalRenameObjectVisible(false);
+                                }}
+                            >
+                                Rename
+                            </button>
+                        </div>
                     </ModalComponent>
                 </>
             )}

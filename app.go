@@ -96,3 +96,30 @@ func (a *App) GetObjects(deviceSerialNumber string, storageID, parentID uint32) 
 
 	return objectsOutput, nil
 }
+
+func (a *App) DeleteObject(deviceSerialNumber string, objectID uint32) error {
+	device, ok := a.devicePool[deviceSerialNumber]
+	if !ok {
+		return errors.New("no device found")
+	}
+
+	return device.DeleteObject(a.ctx, objectID)
+}
+
+func (a *App) RenameObject(deviceSerialNumber string, objectID uint32, name string) error {
+	device, ok := a.devicePool[deviceSerialNumber]
+	if !ok {
+		return errors.New("no device found")
+	}
+
+	return device.RenameObject(a.ctx, objectID, name)
+}
+
+func (a *App) PutObjects(deviceSerialNumber string, storageID, parentID uint32, paths []string) error {
+	device, ok := a.devicePool[deviceSerialNumber]
+	if !ok {
+		return errors.New("no device found")
+	}
+
+	return device.PutObjects(a.ctx, storageID, parentID, paths)
+}
