@@ -1,7 +1,6 @@
 import { ReactNode, useEffect, useRef, useState } from "react";
-// Temporary disabled until new api of drag and drop is ready.
-// import { OnFileDrop, OnFileDropOff } from "../../wailsjs/runtime";
 import { Download } from "lucide-react";
+import { Events } from "@wailsio/runtime";
 
 interface DropZoneComponentProps {
     children: ReactNode;
@@ -18,23 +17,23 @@ export const DropZoneComponent = ({
     const dragZoneRef = useRef<HTMLDivElement>(null);
 
     useEffect(() => {
-        // Temporary disabled until new api of drag and drop is ready.
-        // const handleFileDrop = (x: number, y: number, paths: string[]) => {
-        //     const rect = dragZoneRef.current?.getBoundingClientRect();
-        //     if (
-        //         rect &&
-        //         x >= rect.left &&
-        //         x <= rect.right &&
-        //         y >= rect.top &&
-        //         y <= rect.bottom
-        //     ) {
-        //         onDrop(paths);
-        //     }
-        // };
-        // OnFileDrop(handleFileDrop, false);
-        // return () => {
-        //     OnFileDropOff();
-        // };
+        const el = dragZoneRef.current;
+        if (!el) return;
+
+        const onDropObserver = new MutationObserver(() => {
+            setIsHovering(el.classList.contains("file-drop-target-active"));
+        });
+        onDropObserver.observe(el, { attributes: true, attributeFilter: ["class"] });
+
+        const unregisterOnFileDrop = Events.On("files-dropped", (event) => {
+            const { files } = event.data;
+            onDrop(files);
+        });
+
+        return () => {
+            onDropObserver.disconnect();
+            unregisterOnFileDrop();
+        };
     }, [dragZoneRef.current]);
 
     return (
@@ -43,19 +42,8 @@ export const DropZoneComponent = ({
                 relative
                 ${className || ""}
             `}
-            onDragOver={(e) => {
-                e.preventDefault();
-                setIsHovering(true);
-            }}
-            onDragLeave={(e) => {
-                e.preventDefault();
-                setIsHovering(false);
-            }}
-            onDrop={(e) => {
-                e.preventDefault();
-                setIsHovering(false);
-            }}
             ref={dragZoneRef}
+            data-file-drop-target
         >
             {isHovering && (
                 <div className="absolute inset-0 bg-gray-300/50 z-9999 flex justify-center items-center">

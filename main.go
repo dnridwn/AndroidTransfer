@@ -8,6 +8,7 @@ import (
 	"log"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
@@ -31,7 +32,7 @@ func main() {
 
 	app.RegisterService(application.NewService(mtpService))
 
-	app.Window.NewWithOptions(application.WebviewWindowOptions{
+	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title:  "AndroidTransfer",
 		Width:  1000,
 		Height: 618,
@@ -43,6 +44,13 @@ func main() {
 		BackgroundColour: application.NewRGBA(27, 38, 54, 1),
 		URL:              "/",
 		EnableFileDrop:   true,
+	})
+
+	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+		files := event.Context().DroppedFiles()
+		app.Event.Emit("files-dropped", map[string]any{
+			"files": files,
+		})
 	})
 
 	err := app.Run()

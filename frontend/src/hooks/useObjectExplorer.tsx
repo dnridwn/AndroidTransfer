@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Device } from "../types/device";
 import { Object } from "../types/object";
 import { Storage } from "../types/storage";
@@ -36,6 +36,7 @@ export function ObjectExplorerProvider({ children }: { children: React.ReactNode
     const [objects, setObjects] = useState<Object[]>([]);
     const [loading, setLoading] = useState<boolean>(false);
     const [pathStack, setPathStack] = useState<PathStackItem[]>([]);
+    const pathStackRef = useRef<PathStackItem[]>([]);
 
     const loadObjects = async (parentId: number) => {
         if (loading) {
@@ -72,7 +73,7 @@ export function ObjectExplorerProvider({ children }: { children: React.ReactNode
 
         try {
             await handleRenameObject(selectedDevice.serial_number, objectId, name);
-            loadObjects(pathStack[pathStack.length - 1].key);
+            loadObjects(pathStackRef.current[pathStackRef.current.length - 1].key);
         } catch (e) {
             console.error("Error deleting object:", e);
         } finally {
@@ -91,7 +92,7 @@ export function ObjectExplorerProvider({ children }: { children: React.ReactNode
 
         try {
             await handleDeleteObject(selectedDevice.serial_number, objectId);
-            loadObjects(pathStack[pathStack.length - 1].key);
+            loadObjects(pathStackRef.current[pathStackRef.current.length - 1].key);
         } catch (e) {
             console.error("Error deleting object:", e);
         } finally {
@@ -112,10 +113,10 @@ export function ObjectExplorerProvider({ children }: { children: React.ReactNode
             await handlePutObjects(
                 selectedDevice.serial_number,
                 selectedStorage.id,
-                pathStack[pathStack.length - 1].key,
+                pathStackRef.current[pathStackRef.current.length - 1].key,
                 paths
             );
-            loadObjects(pathStack[pathStack.length - 1].key);
+            loadObjects(pathStackRef.current[pathStackRef.current.length - 1].key);
         } catch (e) {
             console.error("Error deleting object:", e);
         } finally {
@@ -150,6 +151,7 @@ export function ObjectExplorerProvider({ children }: { children: React.ReactNode
     }, [selectedDevice, selectedStorage]);
 
     useEffect(() => {
+        pathStackRef.current = pathStack;
         if (pathStack.length <= 0) {
             setObjects([]);
             return;
