@@ -94,7 +94,7 @@ const MainView = () => {
                             items={pathStack.map((item) => {
                                 return {
                                     key: item.key,
-                                    name: item.name,
+                                    name: item.name + " | " + item.key,
                                     onClick: (key: number, name: string) => {
                                         if (key === -1) return;
                                         openPath({ key, name });

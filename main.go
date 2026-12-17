@@ -5,43 +5,56 @@ import (
 	"embed"
 	"sync"
 
-	"github.com/wailsapp/wails/v2"
-	"github.com/wailsapp/wails/v2/pkg/options"
-	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"log"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 )
 
 //go:embed all:frontend/dist
 var assets embed.FS
 
 func main() {
-	// Create an mtp driver instance
-	usbCommMutex := sync.Mutex{}
-	mtpdriver := libmtp.NewLibMTP(&usbCommMutex)
-
-	// Create an instance of the app structure
-	app := NewApp(mtpdriver)
-
-	// Create application with options
-	err := wails.Run(&options.App{
-		Title:         "AndroidTransfer",
-		Width:         1024,
-		Height:        768,
-		DisableResize: true,
-		DragAndDrop: &options.DragAndDrop{
-			EnableFileDrop:     true,
-			DisableWebViewDrop: false,
+	app := application.New(application.Options{
+		Name:        "AndroidTransfer",
+		Description: "",
+		Assets: application.AssetOptions{
+			Handler: application.AssetFileServerFS(assets),
 		},
-		AssetServer: &assetserver.Options{
-			Assets: assets,
-		},
-		BackgroundColour: &options.RGBA{R: 27, G: 38, B: 54, A: 1},
-		OnStartup:        app.startup,
-		Bind: []interface{}{
-			app,
+		Mac: application.MacOptions{
+			ApplicationShouldTerminateAfterLastWindowClosed: true,
 		},
 	})
 
+	usbCommMutex := sync.Mutex{}
+	mtpdriver := libmtp.NewLibMTP(&usbCommMutex)
+	mtpService := NewMTPService(app, mtpdriver)
+
+	app.RegisterService(application.NewService(mtpService))
+
+	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title:  "AndroidTransfer",
+		Width:  1000,
+		Height: 618,
+		Mac: application.MacWindow{
+			InvisibleTitleBarHeight: 50,
+			Backdrop:                application.MacBackdropTranslucent,
+			TitleBar:                application.MacTitleBarHiddenInset,
+		},
+		BackgroundColour: application.NewRGBA(27, 38, 54, 1),
+		URL:              "/",
+		EnableFileDrop:   true,
+	})
+
+	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+		files := event.Context().DroppedFiles()
+		app.Event.Emit("files-dropped", map[string]any{
+			"files": files,
+		})
+	})
+
+	err := app.Run()
 	if err != nil {
-		println("Error:", err.Error())
+		log.Fatal(err)
 	}
 }
