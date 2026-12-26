@@ -1,15 +1,5 @@
-import {
-    File,
-    FileImage,
-    FileMusic,
-    FilePlay,
-    FileText,
-    Folder,
-    Info,
-    SquarePen,
-    Trash,
-} from "lucide-react";
-import { MouseEvent, ReactElement, useEffect, useRef, useState } from "react";
+import { File, FileImage, FileMusic, FilePlay, FileText, Folder } from "lucide-react";
+import { ReactElement, useMemo, useRef } from "react";
 import { Object } from "../types/object";
 import { formatByteHumanReadable } from "../utils/format";
 
@@ -72,75 +62,34 @@ const ICON_BY_FORMAT: Record<Object["format"], ReactElement> = {
 
 interface ObjectComponentProps {
     object: Object;
-    onDoubleClick: (object: Object) => void;
-    onActionClick: (action: "INFO" | "RENAME" | "DELETE", object: Object) => void;
+    onDoubleClick?: (object: Object) => void;
 }
 
-export const ObjectComponent = ({
-    object,
-    onDoubleClick,
-    onActionClick,
-}: ObjectComponentProps) => {
-    const [contextMenu, setContextMenu] = useState<{
-        visible: boolean;
-        x: number;
-        y: number;
-    }>({
-        visible: false,
-        x: 0,
-        y: 0,
-    });
+export const ObjectComponent = ({ object, onDoubleClick }: ObjectComponentProps) => {
     const containerRef = useRef<HTMLDivElement>(null);
-    const menuRef = useRef<HTMLDivElement>(null);
 
     const handleOnDoubleClick = () => {
-        onDoubleClick(object);
+        onDoubleClick && onDoubleClick(object);
     };
 
-    const handleContextMenu = (e: MouseEvent) => {
-        e.preventDefault();
-
-        const containerRect = containerRef.current!.getBoundingClientRect();
-        const menuRect = menuRef.current!.getBoundingClientRect();
-
-        let { clientX: x, clientY: y } = e;
-        x = x - containerRect.x + 10;
-        y = y - containerRect.y + 10;
-
-        if (containerRect.x + x + menuRef.current!.offsetWidth > window.innerWidth) {
-            x = containerRect.width - menuRect.width;
-        }
-        if (containerRect.y + y + menuRef.current!.offsetHeight > window.innerHeight) {
-            y = containerRect.height - menuRect.height;
-        }
-
-        setContextMenu({
-            visible: true,
-            x,
-            y,
-        });
-    };
-
-    useEffect(() => {
-        const handleCloseContextMenu = (e: any) => {
-            if (
-                contextMenu.visible &&
-                menuRef.current &&
-                !menuRef.current.contains(e.target)
-            ) {
-                setContextMenu((prev) => ({ ...prev, visible: false }));
-            }
-        };
-        document.addEventListener("mousedown", handleCloseContextMenu);
-        return () => {
-            document.removeEventListener("mousedown", handleCloseContextMenu);
-        };
-    }, [contextMenu.visible]);
+    const objectStr = useMemo(() => {
+        return JSON.stringify(object);
+    }, [object]);
 
     return (
-        <div className="relative" onContextMenu={handleContextMenu} ref={containerRef}>
-            <div
-                className={`absolute min-w-[160px] rounded-md shadow-lg bg-white overflow-hidden transition-opacity duration-200 z-9999 ${
+        <div
+            className="relative w-full"
+            style={
+                {
+                    "--custom-contextmenu": "object-context-menu",
+                    "--custom-contextmenu-data": objectStr,
+                } as any
+            }
+            // onContextMenu={handleContextMenu}
+            ref={containerRef}
+        >
+            {/* <div
+                className={`absolute max-w-full min-w-[160px] rounded-md shadow-lg bg-white border border-gray-200 overflow-hidden transition-opacity duration-200 z-9999 ${
                     contextMenu.visible
                         ? "visible opacity-100"
                         : "invisible opacity-0 pointer-events-none"
@@ -151,30 +100,33 @@ export const ObjectComponent = ({
                 }}
                 ref={menuRef}
             >
-                <div className="text-center px-3 py-2 bg-gray-200">
-                    <h6 className="text-sm p-0 m-0">Action</h6>
+                <div className="text-center px-3 py-2 bg-gray-50 w-full">
+                    <h6 className="text-sm truncate p-0 m-0">{object.name}</h6>
                 </div>
                 <button
-                    className="flex items-center gap-1 py-2 px-3 cursor-pointer text-sm text-left text-gray-600 w-full hover:bg-gray-100 hover:text-gray-900"
-                    onClick={() => onActionClick("INFO", object)}
+                    className="flex items-center gap-1 py-2 px-3 text-sm text-left text-gray-600 w-full hover:bg-gray-100 hover:text-gray-900"
+                    onClick={() => onActionClick && onActionClick("INFO", object)}
                 >
                     <Info size={14} /> Info
                 </button>
                 <button
-                    className="flex items-center gap-1 py-2 px-3 cursor-pointer text-sm text-left text-gray-600 w-full hover:bg-gray-100 hover:text-gray-900"
-                    onClick={() => onActionClick("RENAME", object)}
+                    className="flex items-center gap-1 py-2 px-3 text-sm text-left text-gray-600 w-full hover:bg-gray-100 hover:text-gray-900"
+                    onClick={() => onActionClick && onActionClick("RENAME", object)}
                 >
                     <SquarePen size={14} /> Rename
                 </button>
                 <button
-                    className="flex items-center gap-1 py-2 px-3 cursor-pointer text-sm text-left text-gray-600 w-full hover:bg-gray-100 hover:text-gray-900"
-                    onClick={() => onActionClick("DELETE", object)}
+                    className="flex items-center gap-1 py-2 px-3 text-sm text-left text-gray-600 w-full hover:bg-gray-100 hover:text-gray-900"
+                    onClick={() => onActionClick && onActionClick("DELETE", object)}
                 >
                     <Trash size={14} /> Delete
                 </button>
-            </div>
+            </div> */}
             <button
-                className="p-4 rounded-xl cursor-pointer overflow-hidden w-full h-full text-gray-600 hover:text-gray-900 hover:bg-gray-100"
+                className={
+                    "p-4 rounded-xl overflow-hidden w-full h-full text-gray-600" +
+                    (onDoubleClick ? "hover:text-gray-900 hover:bg-gray-100" : "")
+                }
                 onDoubleClick={handleOnDoubleClick}
             >
                 {ICON_BY_FORMAT[object.format]}
