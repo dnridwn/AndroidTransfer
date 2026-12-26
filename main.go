@@ -1,14 +1,26 @@
 package main
 
 import (
-	"AndroidTransfer/internal/mtp/libmtp"
+	"AndroidTransfer/internal/events"
+	"AndroidTransfer/internal/handler"
+	"AndroidTransfer/internal/mtp"
+	"AndroidTransfer/internal/mtpfs"
+	"AndroidTransfer/internal/ui/contextmenus"
+	"AndroidTransfer/internal/ui/dialogs"
+	"AndroidTransfer/internal/ui/windows"
+	"AndroidTransfer/services"
 	"embed"
-	"sync"
 
 	"log"
 
+	"github.com/ganeshrvel/usb"
 	"github.com/wailsapp/wails/v3/pkg/application"
-	"github.com/wailsapp/wails/v3/pkg/events"
+)
+
+const (
+	objectDeletedEvent = events.ObjectDeleted
+	uploadDoneSignal   = events.UploadDone
+	downloadDoneSignal = events.DownloadDone
 )
 
 //go:embed all:frontend/dist
@@ -26,31 +38,49 @@ func main() {
 		},
 	})
 
-	usbCommMutex := sync.Mutex{}
-	mtpdriver := libmtp.NewLibMTP(&usbCommMutex)
-	mtpService := NewMTPService(app, mtpdriver)
+	gateway := mtpfs.NewGateway(usb.NewContext())
+	manager := mtp.NewManager(gateway)
+
+	// handlers
+	findDeviceHandler := handler.NewFindDeviceHandler(manager)
+	listDirHandler := handler.NewListDirHandler(manager)
+	deleteHandler := handler.NewDeleteObjectHandler(manager, objectDeletedEvent)
+	downloadObjectsHandler := handler.NewDownloadObjectsHandler(manager, downloadDoneSignal)
+	uploadObjectsHandler := handler.NewUploadObjectsHandler(manager, uploadDoneSignal)
+
+	// ui - dialog
+	deleteObjectDialog := dialogs.NewDeleteObjectDialog(app).
+		OnCancel(func() {}).
+		OnConfirm(func(object mtp.FileObject) {
+			deleteHandler.Exec(object.ID)
+		})
+	selectDestinationDialog := dialogs.NewSelectDestinationDialog(app)
+	selectSourcesDialog := dialogs.NewSelectSourcesDialog(app)
+	objectContextMenu := contextmenus.NewObjectContextMenu(app).
+		OnDownloadClick(func(object mtp.FileObject) {
+			dest, err := selectDestinationDialog.Select()
+			if err == nil {
+				downloadObjectsHandler.Exec(dest, []uint32{object.ID})
+			}
+		}).
+		OnDeleteClick(func(object mtp.FileObject) {
+			deleteObjectDialog.Show(object)
+		})
+
+	// Binding Services
+	mtpService := services.NewMTPService(
+		findDeviceHandler,
+		listDirHandler,
+		uploadObjectsHandler,
+		selectSourcesDialog,
+	)
 
 	app.RegisterService(application.NewService(mtpService))
+	app.ContextMenu.Add("object-context-menu", objectContextMenu.Ref())
+	_ = windows.NewMainWindow(app)
 
-	mainWindow := app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:  "AndroidTransfer",
-		Width:  1000,
-		Height: 618,
-		Mac: application.MacWindow{
-			InvisibleTitleBarHeight: 50,
-			Backdrop:                application.MacBackdropTranslucent,
-			TitleBar:                application.MacTitleBarHiddenInset,
-		},
-		BackgroundColour: application.NewRGBA(27, 38, 54, 1),
-		URL:              "/",
-		EnableFileDrop:   true,
-	})
-
-	mainWindow.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
-		files := event.Context().DroppedFiles()
-		app.Event.Emit("files-dropped", map[string]any{
-			"files": files,
-		})
+	app.OnShutdown(func() {
+		gateway.Release()
 	})
 
 	err := app.Run()
