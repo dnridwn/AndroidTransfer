@@ -7,14 +7,16 @@ import (
 )
 
 type DownloadObjectsHandler struct {
-	m        *mtp.Manager
-	notifier events.Signal
+	m                     *mtp.Manager
+	updateProgressNotifer events.Event[events.ProgressUpdateData]
+	doneNotifier          events.Signal
 }
 
-func NewDownloadObjectsHandler(m *mtp.Manager, notifier events.Signal) *DownloadObjectsHandler {
+func NewDownloadObjectsHandler(m *mtp.Manager, updateProgressNotifer events.Event[events.ProgressUpdateData], doneNotifier events.Signal) *DownloadObjectsHandler {
 	return &DownloadObjectsHandler{
-		m:        m,
-		notifier: notifier,
+		m:                     m,
+		updateProgressNotifer: updateProgressNotifer,
+		doneNotifier:          doneNotifier,
 	}
 }
 
@@ -26,7 +28,10 @@ func (h *DownloadObjectsHandler) Exec(dest string, ids []uint32) error {
 
 	p := progress.NewProgress(
 		func(totalFiles, processedFiles, totalSize, sent uint64) {
-			// TODO: feedback progress to user
+			h.updateProgressNotifer.Emit(events.ProgressUpdateData{
+				Total: totalSize,
+				Sent:  sent,
+			})
 		},
 	)
 
@@ -34,6 +39,6 @@ func (h *DownloadObjectsHandler) Exec(dest string, ids []uint32) error {
 		return err
 	}
 
-	h.notifier.Emit()
+	h.doneNotifier.Emit()
 	return nil
 }
