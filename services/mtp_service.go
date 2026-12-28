@@ -15,14 +15,16 @@ type MTPService struct {
 	listDirHandler       *handler.ListDirHandler
 	uploadObjectsHandler *handler.UploadObjectsHandler
 	selectSourcesDialog  *dialogs.SelectSourcesDialog
+	progressDialog       *dialogs.ProgressDialog
 }
 
-func NewMTPService(findDeviceHandler *handler.FindDeviceHandler, listDirHandler *handler.ListDirHandler, uploadObjectsHandler *handler.UploadObjectsHandler, selectSourcesDialog *dialogs.SelectSourcesDialog) *MTPService {
+func NewMTPService(findDeviceHandler *handler.FindDeviceHandler, listDirHandler *handler.ListDirHandler, uploadObjectsHandler *handler.UploadObjectsHandler, selectSourcesDialog *dialogs.SelectSourcesDialog, progressDialog *dialogs.ProgressDialog) *MTPService {
 	return &MTPService{
 		findDeviceHandler:    findDeviceHandler,
 		listDirHandler:       listDirHandler,
 		uploadObjectsHandler: uploadObjectsHandler,
 		selectSourcesDialog:  selectSourcesDialog,
+		progressDialog:       progressDialog,
 	}
 }
 
@@ -45,6 +47,8 @@ func (s *MTPService) Upload(parentID uint32) error {
 		return err
 	}
 
+	s.progressDialog.Show()
 	s.uploadObjectsHandler.Exec(parentID, sources)
+	s.progressDialog.Hide()
 	return nil
 }

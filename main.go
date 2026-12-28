@@ -18,9 +18,10 @@ import (
 )
 
 const (
-	objectDeletedEvent = events.ObjectDeleted
-	uploadDoneSignal   = events.UploadDone
-	downloadDoneSignal = events.DownloadDone
+	objectDeletedEvent  = events.ObjectDeleted
+	uploadDoneSignal    = events.UploadDone
+	downloadDoneSignal  = events.DownloadDone
+	progressUpdateEvent = events.ProgressUpdate
 )
 
 //go:embed all:frontend/dist
@@ -38,15 +39,18 @@ func main() {
 		},
 	})
 
+	// gateway
 	gateway := mtpfs.NewGateway(usb.NewContext())
+
+	// manager
 	manager := mtp.NewManager(gateway)
 
 	// handlers
 	findDeviceHandler := handler.NewFindDeviceHandler(manager)
 	listDirHandler := handler.NewListDirHandler(manager)
 	deleteHandler := handler.NewDeleteObjectHandler(manager, objectDeletedEvent)
-	downloadObjectsHandler := handler.NewDownloadObjectsHandler(manager, downloadDoneSignal)
-	uploadObjectsHandler := handler.NewUploadObjectsHandler(manager, uploadDoneSignal)
+	downloadObjectsHandler := handler.NewDownloadObjectsHandler(manager, progressUpdateEvent, downloadDoneSignal)
+	uploadObjectsHandler := handler.NewUploadObjectsHandler(manager, progressUpdateEvent, uploadDoneSignal)
 
 	// ui - dialog
 	deleteObjectDialog := dialogs.NewDeleteObjectDialog(app).
@@ -56,11 +60,14 @@ func main() {
 		})
 	selectDestinationDialog := dialogs.NewSelectDestinationDialog(app)
 	selectSourcesDialog := dialogs.NewSelectSourcesDialog(app)
+	progressDialog := dialogs.NewProgressDialog(app)
 	objectContextMenu := contextmenus.NewObjectContextMenu(app).
 		OnDownloadClick(func(object mtp.FileObject) {
 			dest, err := selectDestinationDialog.Select()
 			if err == nil {
+				progressDialog.Show()
 				downloadObjectsHandler.Exec(dest, []uint32{object.ID})
+				progressDialog.Hide()
 			}
 		}).
 		OnDeleteClick(func(object mtp.FileObject) {
@@ -73,6 +80,7 @@ func main() {
 		listDirHandler,
 		uploadObjectsHandler,
 		selectSourcesDialog,
+		progressDialog,
 	)
 
 	app.RegisterService(application.NewService(mtpService))
